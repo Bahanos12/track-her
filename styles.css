@@ -490,3 +490,11 @@ button.macro { display: block; width: 100%; padding: 0; border: 0; background: t
 .act-goal-link svg { width: 11px; height: 11px; }
 .act-hero .act-goal-link { color: white; }
 .act-goal-link:active { background: rgba(255, 255, 255, .18); }
+/* Home, less crowded: week dots in the workout card, short exercise list, compact tip */
+.week-dots .tiny-dots i, .week-dots .tiny-dots i:nth-child(n) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dot-1); }
+.week-dots .tiny-dots i.done, .week-dots .tiny-dots i.done:nth-child(n) { background: var(--dot-1); box-shadow: none; }
+.flow-more { display: block; width: 100%; padding: 13px 16px; border: 0; background: transparent; color: var(--accent-ink); font: inherit; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; }
+.tip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tip-head .link-button { padding: 2px 0; font-size: 12px; }
+.tip-card:not(.open) p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tip-card .tip-more { justify-self: start; padding: 2px 0; font-size: 12px; }

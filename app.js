@@ -714,7 +714,7 @@ function dailySignals() {
   return [...byDate.values()];
 }
 let wellbeingEditing = false, wellbeingSymptomsOpen = false;
-function renderWellbeingForm(log, context) {
+function renderWellbeingForm(log, context, moodOnly = false) {
   // Mood: tap a face. Energy, stress, sleep: a 5-step bar that fills up to the chosen level. The chosen word shows on the right.
   const scale = (field) => {
     const current = Number(log?.[field.key]) || 0;
@@ -724,6 +724,7 @@ function renderWellbeingForm(log, context) {
   const symptoms = log?.symptoms || [];
   const chips = wellbeingSymptomOptions().map((symptom) => `<button class="symptom-chip${symptoms.includes(symptom) ? " selected" : ""}" data-action="wb-symptom" data-symptom="${symptom}" data-context="${context}" aria-pressed="${symptoms.includes(symptom)}">${symptom}</button>`).join("");
   const open = wellbeingSymptomsOpen || symptoms.length > 0;
+  if (moodOnly) return `<div class="wb-form">${scale(wellbeingFields[0])}</div>`;
   return `<div class="wb-form">${wellbeingFields.map(scale).join("")}${open ? `<div class="field-label" style="margin-top:8px">Symptoms <small>(optional)</small></div><div class="symptom-chips">${chips}</div>` : `<button class="link-button wb-more" data-action="wb-symptoms-open" data-context="${context}">+ Symptoms (optional)</button>`}</div>`;
 }
 function wellbeingChips(log) {
@@ -746,7 +747,8 @@ function renderWellbeingCard() {
     return `<section class="cycle-card wb-card wb-done"><div class="wb-head"><strong>Today's check-in</strong><button class="link-button" data-action="wb-edit">Edit</button></div>${wellbeingChips(log)}${advice}</section>`;
   }
   if (skippedToday && !wellbeingEditing) return "";
-  return `<section class="cycle-card wb-card"><div class="wb-head"><strong>How are you today?</strong><button class="link-button" data-action="wb-skip">Not today</button></div>${renderWellbeingForm(log, "card")}</section>`;
+  const started = log && wellbeingFields.some((field) => Number(log[field.key]) >= 1);
+  return `<section class="cycle-card wb-card"><div class="wb-head"><strong>How are you today?</strong><button class="link-button" data-action="wb-skip">Not today</button></div>${started || wellbeingEditing ? renderWellbeingForm(log, "card") : renderWellbeingForm(log, "card", true)}</section>`;
 }
 function setWellbeingValue(field, value) {
   const logs = wellbeing().logs;
@@ -870,10 +872,11 @@ function tipOfTheDay() {
   const day = Math.round((dateFromKey(todayKey()).getTime() - dateFromKey("2026-01-01").getTime()) / dayMs);
   return tips[((day % tips.length) + tips.length) % tips.length];
 }
+let tipExpanded = false;
 function renderTipOfTheDay() {
   const tip = tipOfTheDayOn() ? tipOfTheDay() : null;
   if (!tip) return "";
-  return `<section class="section"><div class="section-heading"><h2>Tip of the day</h2><button class="link-button" data-action="research-library">All tips</button></div><div class="tip-card"><span class="eyebrow">${escapeHtml(tip.topic)}</span><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>${sourceLink(tip.source)}</div></section>`;
+  return `<section class="section"><div class="tip-card${tipExpanded ? " open" : ""}"><div class="tip-head"><span class="eyebrow">Tip of the day · ${escapeHtml(tip.topic)}</span><button class="link-button" data-action="research-library">All tips</button></div><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>${tipExpanded ? sourceLink(tip.source) : `<button class="link-button tip-more" data-action="tip-expand">Read more</button>`}</div></section>`;
 }
 function showResearchLibrary() {
   const topics = [...new Set(researchLibrary.map((tip) => tip.topic))].filter((topic) => topic !== "Cycle" || cycleAvailable());
@@ -1810,7 +1813,6 @@ function renderHome() {
   const date = new Date();
   const hour = date.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const last = state.history[0];
   const cycleDays = activeCycleDays();
   const cycleDayIds = new Set(cycleDays.map((day) => day.id));
   const thisWeek = Number(state.program.cycleWeeks) > 1
@@ -1825,13 +1827,12 @@ function renderHome() {
   const alternatives = Number(state.program.cycleWeeks) > 1 ? [true] : activeCycleDays().filter((day) => day.id !== scheduledWorkout.id); // other sessions to swap to, or done ones to reopen
   return `<section class="greeting"><div class="eyebrow">Your training, in rhythm</div><h1>${greeting}${state.name ? `, ${escapeHtml(state.name)}` : ""}</h1></section>
     <div class="section-heading"><h2>${isToday ? "Today's workout" : "Up next"}</h2><button class="link-button" data-tab="Plan">View plan</button></div>
-    <section class="today-card"><div class="today-top"><span class="eyebrow">${escapeHtml(scheduledWorkout.day)} · ${isToday ? "Today" : "Coming up"}${alternate ? " · Changed for today" : ""}</span><div class="today-card-actions"><span class="date-chip">${weekdayNames.includes(scheduledWorkout.day) ? prettyDate(keyFromDate(weekdayDate(scheduledWorkout.day)), { month: "short", day: "numeric" }) : "Any day"}</span>${alternatives.length ? `<button class="today-options-button" data-action="change-today-workout" data-scheduled-day-id="${scheduledWorkout.id}" aria-label="More workout options" title="More workout options">${icon("more")}</button>` : ""}</div></div><div class="today-title">${escapeHtml(workout.name)}</div><p class="today-meta">${workout.exercises.length} exercises <span aria-hidden="true">·</span> Approximately ${estimateDuration(workout)} min</p><div class="today-bottom"><div class="avatar-stack"><span class="tiny-dots"><i></i><i></i><i></i></span><span>${escapeHtml(state.program.name)}</span></div><button class="primary-button" data-action="start-workout" data-workout-id="${workout.id}" data-scheduled-workout-id="${scheduledWorkout.id}">${state.activeWorkout?.workoutId === workout.id ? "RESUME WORKOUT" : "START WORKOUT"} ${icon("arrow")}</button></div></section>
-    ${renderUndoFinishCard()}${renderDeloadCard()}${renderBackupCard()}${renderCycleCard()}${renderWellbeingCard()}
-    <section class="section"><div class="section-heading"><h2>Today's flow</h2><span class="eyebrow">${workout.exercises.length} moves</span></div><div class="exercise-preview">${workout.exercises.map((exercise, index) => `<button class="exercise-row" data-action="preview-exercise" data-day-id="${workout.id}" data-exercise-id="${exercise.id}" aria-label="Preview ${escapeHtml(exercise.name)}"><span class="exercise-number">${String(index + 1).padStart(2, "0")}</span><span class="exercise-row-main"><span class="exercise-row-name">${escapeHtml(exercise.name)}</span>${exercise.notes ? `<span class="exercise-row-detail">${escapeHtml(exercise.notes)}</span>` : ""}</span><span class="target-pill">${exercise.sets} × ${exercise.reps || "—"}</span></button>`).join("") || `<div class="empty-state"><p>Add exercises to this workout in your plan.</p></div>`}</div></section>
-    ${renderTipOfTheDay()}
-    ${last ? `<section class="section"><div class="section-heading"><h2>Last workout</h2><button class="link-button" data-tab="Progress">History</button></div><div class="last-workout"><div><div class="exercise-row-name">${escapeHtml(last.name)}</div><div class="exercise-row-detail">Completed ${prettyDate(last.date, { weekday: "long", month: "short", day: "numeric" })}</div></div><span class="last-icon">${icon("history")}</span></div></section>` : ""}
-    <section class="section"><div class="section-heading"><h2>This week</h2></div><div class="week-summary"><span class="week-count">${thisWeek}<span style="font-size:15px;color:#9ba49c"> / ${cycleDays.length || 0}</span></span><div class="week-copy">workouts completed<small>Every session adds up.</small><div class="progress-track"><span style="width:${Math.min(100, cycleDays.length ? thisWeek / cycleDays.length * 100 : 0)}%"></span></div></div></div></section>`;
+    <section class="today-card"><div class="today-top"><span class="eyebrow">${escapeHtml(scheduledWorkout.day)} · ${isToday ? "Today" : "Coming up"}${alternate ? " · Changed for today" : ""}</span><div class="today-card-actions"><span class="date-chip">${weekdayNames.includes(scheduledWorkout.day) ? prettyDate(keyFromDate(weekdayDate(scheduledWorkout.day)), { month: "short", day: "numeric" }) : "Any day"}</span>${alternatives.length ? `<button class="today-options-button" data-action="change-today-workout" data-scheduled-day-id="${scheduledWorkout.id}" aria-label="More workout options" title="More workout options">${icon("more")}</button>` : ""}</div></div><div class="today-title">${escapeHtml(workout.name)}</div><p class="today-meta">${workout.exercises.length} exercises <span aria-hidden="true">·</span> Approximately ${estimateDuration(workout)} min</p><div class="today-bottom"><div class="avatar-stack week-dots" aria-label="${thisWeek} of ${cycleDays.length} workouts done this week"><span class="tiny-dots">${cycleDays.map((_, index) => `<i class="${index < thisWeek ? "done" : ""}"></i>`).join("")}</span><span>${thisWeek} of ${cycleDays.length} this week</span></div><button class="primary-button" data-action="start-workout" data-workout-id="${workout.id}" data-scheduled-workout-id="${scheduledWorkout.id}">${state.activeWorkout?.workoutId === workout.id ? "RESUME WORKOUT" : "START WORKOUT"} ${icon("arrow")}</button></div></section>
+    ${renderUndoFinishCard()}${renderDeloadCard() || renderBackupCard()}${renderCycleCard()}${renderWellbeingCard()}
+    <section class="section"><div class="section-heading"><h2>Today's flow</h2><span class="eyebrow">${workout.exercises.length} moves</span></div><div class="exercise-preview">${workout.exercises.slice(0, flowExpanded || workout.exercises.length <= 4 ? undefined : 3).map((exercise, index) => `<button class="exercise-row" data-action="preview-exercise" data-day-id="${workout.id}" data-exercise-id="${exercise.id}" aria-label="Preview ${escapeHtml(exercise.name)}"><span class="exercise-number">${String(index + 1).padStart(2, "0")}</span><span class="exercise-row-main"><span class="exercise-row-name">${escapeHtml(exercise.name)}</span>${exercise.notes ? `<span class="exercise-row-detail">${escapeHtml(exercise.notes)}</span>` : ""}</span><span class="target-pill">${exercise.sets} × ${exercise.reps || "—"}</span></button>`).join("") || `<div class="empty-state"><p>Add exercises to this workout in your plan.</p></div>`}${!flowExpanded && workout.exercises.length > 4 ? `<button class="flow-more" data-action="flow-expand">Show all ${workout.exercises.length} exercises</button>` : ""}</div></section>
+    ${renderTipOfTheDay()}`;
 }
+let flowExpanded = false;
 function weekStart() { const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return date; }
 function estimateDuration(workout) { return Math.max(20, Math.round(workout.exercises.reduce((total, exercise) => total + exercise.sets * 2.2 + Number(exercise.rest || 60) * exercise.sets / 60, 0))); }
 function renderPlan() {
@@ -3640,6 +3641,8 @@ document.addEventListener("click", (event) => {
     log.symptoms = [...symptoms]; save();
     if (button.dataset.context === "sheet") showPreWorkoutCheckIn(pendingWorkoutStart); else render();
   }
+  else if (action === "flow-expand") { flowExpanded = true; render(); }
+  else if (action === "tip-expand") { tipExpanded = true; render(); }
   else if (action === "wb-symptoms-open") { wellbeingSymptomsOpen = true; if (button.dataset.context === "sheet") showPreWorkoutCheckIn(pendingWorkoutStart); else render(); }
   else if (action === "wb-edit") { wellbeingEditing = true; render(); }
   else if (action === "wb-skip") { wellbeing().skipped = todayKey(); wellbeingEditing = false; save(); render(); }
