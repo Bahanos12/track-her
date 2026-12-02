@@ -539,12 +539,16 @@ function renderCycleCard() {
   if (!data.enabled) return "";
   const info = cycleInfo();
   if (!info) return `<section class="cycle-card"><div><strong>Cycle tracking is on</strong><small>Log when your last period started to see your cycle day.</small></div><button class="secondary-button" data-action="log-period">Log period</button></section>`;
+  const { headline, phase, loggedToday } = cycleSummary(info);
+  return `<section class="cycle-card cycle-ring-card"><button class="cycle-summary" data-action="cycle-details" aria-label="Open your cycle">${renderCycleRing(info, 76)}<span><strong>${escapeHtml(headline)}</strong><small>${escapeHtml(phase)}</small><small>Next ≈ ${prettyDate(info.nextPeriod)}${data.regularity === "irregular" || info.estimated ? " · estimate" : ""}</small></span></button><button class="secondary-button cycle-log" data-action="log-period">${loggedToday ? "Edit" : "Log"} period</button></section>`;
+}
+function cycleSummary(info) {
   const loggedToday = menstrual().periodDays?.[todayKey()];
   const headline = loggedToday && loggedToday !== "spotting" || info.bucket.startsWith("period") ? `Period · day ${info.day}` : info.day > info.length ? `Period may be ${info.day - info.length} ${info.day - info.length === 1 ? "day" : "days"} late` : `Period in ${info.daysUntilPeriod} ${info.daysUntilPeriod === 1 ? "day" : "days"}`;
   const inPeriod = loggedToday && loggedToday !== "spotting" || info.bucket.startsWith("period");
   const flowLabel = loggedToday ? flowOptions.find(([value]) => value === loggedToday)?.[1] : "";
   const phase = inPeriod ? (flowLabel ? `${flowLabel} flow today` : `Day ${info.day} of your cycle`) : hormonalContraception() ? `Cycle day ${info.day}` : info.inFertile ? `Fertile window (estimate) · day ${info.day}` : `${info.phase} · day ${info.day}`;
-  return `<section class="cycle-card cycle-ring-card"><button class="cycle-summary" data-action="cycle-details" aria-label="Open your cycle">${renderCycleRing(info, 76)}<span><strong>${escapeHtml(headline)}</strong><small>${escapeHtml(phase)}</small><small>Next ≈ ${prettyDate(info.nextPeriod)}${data.regularity === "irregular" || info.estimated ? " · estimate" : ""}</small></span></button><button class="secondary-button cycle-log" data-action="log-period">${loggedToday ? "Edit" : "Log"} period</button></section>`;
+  return { headline, phase, loggedToday, inPeriod };
 }
 function renderCycleSettings() {
   const data = menstrual();
@@ -1825,12 +1829,30 @@ function renderHome() {
   if (!workout) return `<section class="greeting"><div class="eyebrow">Your training, in rhythm</div><h1>${greeting}${state.name ? `, ${escapeHtml(state.name)}` : ""}</h1></section><div class="surface empty-state"><h3>Your next chapter starts here</h3><p>Start with a recommended plan, create your own, or import the one you already follow.</p><div class="empty-actions"><button class="primary-button" data-action="use-recommended-plan">USE ${escapeHtml(recommendedPlan().name.toUpperCase())}</button><button class="secondary-button" data-action="create-program">Create my plan</button></div></div>`;
   const isToday = scheduledWorkout.day === todayDay();
   const alternatives = Number(state.program.cycleWeeks) > 1 ? [true] : activeCycleDays().filter((day) => day.id !== scheduledWorkout.id); // other sessions to swap to, or done ones to reopen
-  return `<section class="greeting"><div class="eyebrow">Your training, in rhythm</div><h1>${greeting}${state.name ? `, ${escapeHtml(state.name)}` : ""}</h1></section>
-    <div class="section-heading"><h2>${isToday ? "Today's workout" : "Up next"}</h2><button class="link-button" data-tab="Plan">View plan</button></div>
-    <section class="today-card"><div class="today-top"><span class="eyebrow">${escapeHtml(scheduledWorkout.day)} · ${isToday ? "Today" : "Coming up"}${alternate ? " · Changed for today" : ""}</span><div class="today-card-actions"><span class="date-chip">${weekdayNames.includes(scheduledWorkout.day) ? prettyDate(keyFromDate(weekdayDate(scheduledWorkout.day)), { month: "short", day: "numeric" }) : "Any day"}</span>${alternatives.length ? `<button class="today-options-button" data-action="change-today-workout" data-scheduled-day-id="${scheduledWorkout.id}" aria-label="More workout options" title="More workout options">${icon("more")}</button>` : ""}</div></div><div class="today-title">${escapeHtml(workout.name)}</div><p class="today-meta">${workout.exercises.length} exercises <span aria-hidden="true">·</span> Approximately ${estimateDuration(workout)} min</p><div class="today-bottom"><div class="avatar-stack week-dots" aria-label="${thisWeek} of ${cycleDays.length} workouts done this week"><span class="tiny-dots">${cycleDays.map((_, index) => `<i class="${index < thisWeek ? "done" : ""}"></i>`).join("")}</span><span>${thisWeek} of ${cycleDays.length} this week</span></div><button class="primary-button" data-action="start-workout" data-workout-id="${workout.id}" data-scheduled-workout-id="${scheduledWorkout.id}">${state.activeWorkout?.workoutId === workout.id ? "RESUME WORKOUT" : "START WORKOUT"} ${icon("arrow")}</button></div></section>
-    ${renderUndoFinishCard()}${renderDeloadCard() || renderBackupCard()}${renderCycleCard()}${renderWellbeingCard()}
-    <section class="section"><div class="section-heading"><h2>Today's flow</h2><span class="eyebrow">${workout.exercises.length} moves</span></div><div class="exercise-preview">${workout.exercises.slice(0, flowExpanded || workout.exercises.length <= 4 ? undefined : 3).map((exercise, index) => `<button class="exercise-row" data-action="preview-exercise" data-day-id="${workout.id}" data-exercise-id="${exercise.id}" aria-label="Preview ${escapeHtml(exercise.name)}"><span class="exercise-number">${String(index + 1).padStart(2, "0")}</span><span class="exercise-row-main"><span class="exercise-row-name">${escapeHtml(exercise.name)}</span>${exercise.notes ? `<span class="exercise-row-detail">${escapeHtml(exercise.notes)}</span>` : ""}</span><span class="target-pill">${exercise.sets} × ${exercise.reps || "—"}</span></button>`).join("") || `<div class="empty-state"><p>Add exercises to this workout in your plan.</p></div>`}${!flowExpanded && workout.exercises.length > 4 ? `<button class="flow-more" data-action="flow-expand">Show all ${workout.exercises.length} exercises</button>` : ""}</div></section>
+  const cycleTile = homeCycleTile();
+  return `<div class="home-first"><section class="greeting"><div class="eyebrow">Your training, in rhythm</div><h1>${greeting}${state.name ? `, ${escapeHtml(state.name)}` : ""}</h1></section>
+    ${renderUndoFinishCard()}
+    <section class="today-card"><div class="today-top"><span class="eyebrow">${escapeHtml(scheduledWorkout.day)} · ${isToday ? "Today" : "Coming up"}${alternate ? " · Changed for today" : ""}</span><div class="today-card-actions"><span class="date-chip">${weekdayNames.includes(scheduledWorkout.day) ? prettyDate(keyFromDate(weekdayDate(scheduledWorkout.day)), { month: "short", day: "numeric" }) : "Any day"}</span>${alternatives.length ? `<button class="today-options-button" data-action="change-today-workout" data-scheduled-day-id="${scheduledWorkout.id}" aria-label="More workout options" title="More workout options">${icon("more")}</button>` : ""}</div></div><div class="today-title">${escapeHtml(workout.name)}</div><p class="today-meta">${workout.exercises.length} exercises <span aria-hidden="true">·</span> Approximately ${estimateDuration(workout)} min</p><div class="today-bottom"><div class="avatar-stack"><span class="tiny-dots"><i></i><i></i><i></i></span><span>${escapeHtml(state.program.name)}</span></div><button class="primary-button" data-action="start-workout" data-workout-id="${workout.id}" data-scheduled-workout-id="${scheduledWorkout.id}">${state.activeWorkout?.workoutId === workout.id ? "RESUME WORKOUT" : "START WORKOUT"} ${icon("arrow")}</button></div></section>
+    <div class="home-tiles">${homeWeekTile(thisWeek, cycleDays.length)}${cycleTile || homeLastTile()}</div>
+    ${renderWellbeingCard()}<button class="home-scroll-hint" data-action="home-scroll-flow">Today's flow ${icon("arrow")}</button></div>
+    <section class="section home-flow"><div class="section-heading"><h2>Today's flow</h2><span class="eyebrow">${workout.exercises.length} moves</span></div><div class="exercise-preview">${workout.exercises.slice(0, flowExpanded || workout.exercises.length <= 4 ? undefined : 3).map((exercise, index) => `<button class="exercise-row" data-action="preview-exercise" data-day-id="${workout.id}" data-exercise-id="${exercise.id}" aria-label="Preview ${escapeHtml(exercise.name)}"><span class="exercise-number">${String(index + 1).padStart(2, "0")}</span><span class="exercise-row-main"><span class="exercise-row-name">${escapeHtml(exercise.name)}</span>${exercise.notes ? `<span class="exercise-row-detail">${escapeHtml(exercise.notes)}</span>` : ""}</span><span class="target-pill">${exercise.sets} × ${exercise.reps || "—"}</span></button>`).join("") || `<div class="empty-state"><p>Add exercises to this workout in your plan.</p></div>`}${!flowExpanded && workout.exercises.length > 4 ? `<button class="flow-more" data-action="flow-expand">Show all ${workout.exercises.length} exercises</button>` : ""}</div></section>
+    <div class="home-later">${renderDeloadCard() || renderBackupCard()}${cycleTile ? "" : renderCycleCard()}</div>
     ${renderTipOfTheDay()}`;
+}
+// Home tiles: the week's workouts, and the cycle (or the last workout when cycle tracking is off).
+function homeWeekTile(done, total) {
+  return `<button class="home-tile" data-tab="Progress" aria-label="${done} of ${total} workouts done this week"><span class="eyebrow">This week</span><strong>${done}<span class="home-tile-of"> / ${total}</span></strong><small>${done >= total && total ? "Week complete" : "workouts done"}</small><span class="progress-track"><span style="width:${Math.min(100, total ? done / total * 100 : 0)}%"></span></span></button>`;
+}
+function homeCycleTile() {
+  if (!cycleAvailable() || !menstrual().enabled) return "";
+  const info = cycleInfo();
+  if (!info) return "";
+  const { headline, loggedToday } = cycleSummary(info);
+  return `<div class="home-tile home-tile-cycle"><button class="home-tile-main" data-action="cycle-details" aria-label="Open your cycle">${renderCycleRing(info, 46)}<span><span class="eyebrow">Cycle</span><strong class="home-tile-line">${escapeHtml(headline)}</strong></span></button><button class="link-button home-tile-link" data-action="log-period">${loggedToday ? "Edit" : "Log"} period</button></div>`;
+}
+function homeLastTile() {
+  const last = state.history[0];
+  return `<button class="home-tile" data-tab="Progress"><span class="eyebrow">Last workout</span>${last ? `<strong class="home-tile-line">${escapeHtml(last.name)}</strong><small>${prettyDate(last.date, { weekday: "short", month: "short", day: "numeric" })}</small>` : `<strong class="home-tile-line">None yet</strong><small>Your first one counts</small>`}</button>`;
 }
 let flowExpanded = false;
 function weekStart() { const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return date; }
@@ -3641,6 +3663,7 @@ document.addEventListener("click", (event) => {
     log.symptoms = [...symptoms]; save();
     if (button.dataset.context === "sheet") showPreWorkoutCheckIn(pendingWorkoutStart); else render();
   }
+  else if (action === "home-scroll-flow") { const flow = app.querySelector(".home-flow"); if (flow) window.scrollTo({ top: flow.getBoundingClientRect().top + window.scrollY - 24 - (parseFloat(getComputedStyle(app).paddingTop) || 0), behavior: "smooth" }); }
   else if (action === "flow-expand") { flowExpanded = true; render(); }
   else if (action === "tip-expand") { tipExpanded = true; render(); }
   else if (action === "wb-symptoms-open") { wellbeingSymptomsOpen = true; if (button.dataset.context === "sheet") showPreWorkoutCheckIn(pendingWorkoutStart); else render(); }

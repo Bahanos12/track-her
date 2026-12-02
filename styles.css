@@ -124,7 +124,7 @@ h3 { font: 700 16px/1.35 Manrope, sans-serif; letter-spacing: 0; }
 .week-summary { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 5px 18px 5px 18px; }
 .week-count { font: 700 25px Manrope, sans-serif; color: var(--accent-ink); }
 .week-copy { font-size: 13px; font-weight: 700; }.week-copy small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
-.progress-track { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 9px; background: #eceee9; }
+.progress-track { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 9px; background: var(--divider, #eceee9); }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--sage); }
 .bottom-nav { position: fixed; z-index: 20; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 640px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--nav-bg); backdrop-filter: blur(16px); }
 .nav-item { display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--nav-ink); font-size: 10px; font-weight: 600; cursor: pointer; }
@@ -491,8 +491,26 @@ button.macro { display: block; width: 100%; padding: 0; border: 0; background: t
 .act-hero .act-goal-link { color: white; }
 .act-goal-link:active { background: rgba(255, 255, 255, .18); }
 /* Home, less crowded: week dots in the workout card, short exercise list, compact tip */
-.week-dots .tiny-dots i, .week-dots .tiny-dots i:nth-child(n) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dot-1); }
-.week-dots .tiny-dots i.done, .week-dots .tiny-dots i.done:nth-child(n) { background: var(--dot-1); box-shadow: none; }
+/* First screen: workout card, two tiles, check-in; the rest below */
+/* Like Activity: the summary fills the first screen (greeting sits 7px from the top, below the status bar) and the flow starts below the nav. */
+.home-first { display: flex; flex-direction: column; min-height: calc(100dvh - var(--safe-top) - 7px - 62px - env(safe-area-inset-bottom, var(--safe-area-inset-bottom, 0px))); }
+.home-first > .home-scroll-hint { align-self: center; margin-top: auto; display: inline-flex; align-items: center; gap: 6px; padding: 14px 12px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .4px; cursor: pointer; }
+.home-scroll-hint svg { width: 14px; height: 14px; transform: rotate(90deg); }
+.home-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.home-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 5px 16px 5px 16px; background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.home-tile strong { font: 800 24px/1.1 Manrope, sans-serif; }
+.home-tile strong.home-tile-line { font-size: 14px; line-height: 1.3; }
+.home-tile-of { font-size: 14px; color: var(--muted); font-weight: 700; }
+.home-tile small { color: var(--muted); font-size: 11px; }
+.home-tile .progress-track { width: 100%; margin-top: 5px; }
+.home-tile-cycle { cursor: default; }
+.home-tile-main { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-tile-main > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.home-tile-main svg, .home-tile-main .cycle-ring { flex: none; }
+.home-tile-link { padding: 4px 0 0; font-size: 12px; }
+.home-later:empty { display: none; }
+.home-later { margin-top: 18px; }
+.home-later .cycle-card { margin: 0 0 12px; }
 .flow-more { display: block; width: 100%; padding: 13px 16px; border: 0; background: transparent; color: var(--accent-ink); font: inherit; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; }
 .tip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tip-head .link-button { padding: 2px 0; font-size: 12px; }
